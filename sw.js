@@ -1,6 +1,6 @@
 // Service Worker: speichert die App, damit sie auch ohne Internet startet.
 // Nach Änderungen an der App die Versionsnummer erhöhen.
-const VERSION = 'los-v1';
+const VERSION = 'chooser-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -14,13 +14,16 @@ const ASSETS = [
   './js/modes/bottle.js',
   './js/modes/matches.js',
   './js/modes/wheel.js',
+  './js/modes/number.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(ASSETS)));
+  // cache: 'reload' umgeht den Browser-Zwischenspeicher, damit wirklich die neuen Dateien geladen werden.
+  event.waitUntil(caches.open(VERSION).then(cache =>
+    cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))));
   self.skipWaiting();
 });
 

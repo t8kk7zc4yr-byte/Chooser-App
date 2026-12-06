@@ -6,8 +6,9 @@ import { bombMode } from './modes/bomb.js';
 import { bottleMode } from './modes/bottle.js';
 import { matchesMode } from './modes/matches.js';
 import { wheelMode } from './modes/wheel.js';
+import { numberMode } from './modes/number.js';
 
-const MODES = [fingerMode, tapMode, bombMode, bottleMode, matchesMode, wheelMode];
+const MODES = [fingerMode, tapMode, bombMode, bottleMode, matchesMode, wheelMode, numberMode];
 const root = document.getElementById('app');
 let cleanup = null;
 
@@ -19,8 +20,7 @@ function renderHome() {
   root.append(h('section', { class: 'home' },
     h('header', { class: 'home-head' },
       h('div', {},
-        h('h1', { class: 'logo' }, 'Los', h('span', {}, '!')),
-        h('p', { class: 'tagline' }, 'Wer zahlt die nächste Runde?')),
+        h('h1', { class: 'logo' }, 'Chooser')),
       h('button', {
         class: 'icon-btn', type: 'button', 'aria-label': 'Einstellungen', onclick: openSettings,
         html: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
@@ -88,6 +88,16 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 /* ---------- Offline-Fähigkeit ---------- */
+// Kommt eine neue Version an, lädt die App sich einmal neu – aber nur im Hauptmenü,
+// damit keine laufende Runde unterbrochen wird.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadController = !!navigator.serviceWorker.controller;
+  let pending = false;
+  const reloadWhenIdle = () => {
+    if (!location.hash || location.hash === '#') location.reload();
+    else pending = true;
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadWhenIdle(); });
+  window.addEventListener('hashchange', () => { if (pending) reloadWhenIdle(); });
   navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service Worker:', err));
 }

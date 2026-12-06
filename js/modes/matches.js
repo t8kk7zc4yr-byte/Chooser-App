@@ -45,7 +45,7 @@ function mount(root) {
     ui.stage.replaceChildren();
     const status = h('div', { class: 'm-status' });
     const field = h('div', { class: 'm-field' });
-    const box = h('div', { class: 'm-box' }, h('span', {}, 'LOS!'));
+    const box = h('div', { class: 'm-box' }, h('span', {}, 'CHOOSER'));
     const actions = h('div', { class: 'center-actions m-actions' });
     field.append(box);
     ui.stage.append(status, field, actions);

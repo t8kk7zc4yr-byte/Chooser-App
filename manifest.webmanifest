@@ -1,7 +1,7 @@
 {
-  "name": "Los! – Wer ist dran?",
-  "short_name": "Los!",
-  "description": "Zufällig auslosen, wer die nächste Runde zahlt.",
+  "name": "Chooser",
+  "short_name": "Chooser",
+  "description": "Zufällig auslosen, wer dran ist.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

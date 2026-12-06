@@ -3,6 +3,7 @@ import { COLORS, sfx, haptic, randInt, randFloat, store } from '../fx.js';
 import { h, screen } from '../ui.js';
 
 const MAX_NAMES = 20;
+const MAX_TEMPLATES = 20;
 
 export const wheelMode = {
   id: 'rad', icon: '🎡', title: 'Glücksrad', desc: 'Mit euren Namen', color: COLORS[4],
@@ -12,6 +13,7 @@ export const wheelMode = {
 function mount(root) {
   const ui = screen(root, { title: 'Glücksrad', cls: 'wheel' });
   let names = store.get('wheelNames', []);
+  let templates = store.get('wheelTemplates', []); // [{ name, names: [...] }]
   let rot = 0; // Grad
   let spinning = false;
   let alive = true;
@@ -29,8 +31,25 @@ function mount(root) {
     input, h('button', { class: 'btn small', type: 'submit', style: '--c:var(--violet)' }, 'Hinzufügen'));
   const note = h('p', { class: 'muted small-note' });
   const chips = h('div', { class: 'chips' });
+  const clearBtn = h('button', { class: 'link-btn small-link', type: 'button', onclick: clearList }, 'Liste leeren');
   const result = h('div', { class: 'wheel-result', hidden: true });
-  ui.stage.append(h('div', { class: 'wheel-col' }, wrap, form, note, chips), result);
+
+  /* Vorlagen: gespeicherte Namenslisten zum schnellen Laden */
+  const tplList = h('div', { class: 'tpl-list' });
+  const tplInput = h('input', {
+    class: 'name-input', type: 'text', placeholder: 'Name der Vorlage, z. B. WG', maxlength: '24',
+    enterkeyhint: 'done', autocomplete: 'off', autocapitalize: 'words', 'aria-label': 'Name der Vorlage',
+  });
+  const saveForm = h('form', { class: 'name-form', hidden: true, onsubmit: e => { e.preventDefault(); saveTemplate(); } },
+    tplInput, h('button', { class: 'btn small', type: 'submit', style: '--c:var(--violet)' }, 'Speichern'));
+  const saveBtn = h('button', {
+    class: 'btn ghost small', type: 'button',
+    onclick: () => { saveForm.hidden = false; saveBtn.hidden = true; tplInput.focus(); },
+  }, '+ Aktuelle Liste als Vorlage speichern');
+  const tplSection = h('section', { class: 'tpl-section' },
+    h('h3', { class: 'tpl-title' }, 'Vorlagen'), tplList, saveBtn, saveForm);
+
+  ui.stage.append(h('div', { class: 'wheel-col' }, wrap, form, note, chips, clearBtn, tplSection), result);
 
   /* ---------- Zeichnen ---------- */
   function colorFor(i, n) {
@@ -103,7 +122,77 @@ function mount(root) {
       ? 'Mindestens 2 Namen eintragen – sie bleiben auf diesem Gerät gespeichert.'
       : `${names.length} Namen · Rad in der Mitte antippen zum Drehen`;
     hub.disabled = names.length < 2;
+    clearBtn.hidden = names.length === 0;
+    renderTemplates();
     draw();
+  }
+
+  /* ---------- Vorlagen ---------- */
+  const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+  function renderTemplates() {
+    saveBtn.disabled = names.length < 2;
+    if (!templates.length) {
+      tplList.replaceChildren(h('p', { class: 'muted small-note' },
+        'Noch keine Vorlagen. Speichere z. B. eure WG oder den Stammtisch – dann lädst du die Namen später mit einem Tipp.'));
+      return;
+    }
+    tplList.replaceChildren(...templates.map((t, i) => {
+      const del = h('button', { type: 'button', class: 'tpl-del', 'aria-label': `Vorlage ${t.name} löschen` }, '×');
+      let armed = null;
+      del.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!armed) {
+          del.textContent = 'Löschen?';
+          del.classList.add('armed');
+          armed = setTimeout(() => { armed = null; del.textContent = '×'; del.classList.remove('armed'); }, 2500);
+          return;
+        }
+        clearTimeout(armed);
+        templates = templates.filter((_, j) => j !== i);
+        store.set('wheelTemplates', templates);
+        sfx.click();
+        renderTemplates();
+      });
+      return h('div', { class: `tpl${sameList(t.names, names) ? ' on' : ''}` },
+        h('button', { type: 'button', class: 'tpl-load', onclick: () => loadTemplate(t) },
+          h('strong', {}, t.name), h('span', { class: 'muted' }, `${t.names.length} Namen`)),
+        del);
+    }));
+  }
+
+  function loadTemplate(t) {
+    if (spinning) return;
+    names = [...t.names];
+    result.hidden = true;
+    sfx.pop();
+    save();
+    note.textContent = `Vorlage „${t.name}“ geladen – ${names.length} Namen`;
+  }
+
+  function saveTemplate() {
+    const name = tplInput.value.trim().replace(/\s+/g, ' ');
+    if (!name || names.length < 2) return;
+    const i = templates.findIndex(t => t.name.toLowerCase() === name.toLowerCase());
+    if (i >= 0) templates[i] = { name: templates[i].name, names: [...names] }; // gleichnamige Vorlage überschreiben
+    else if (templates.length >= MAX_TEMPLATES) { note.textContent = `Maximal ${MAX_TEMPLATES} Vorlagen.`; return; }
+    else templates = [...templates, { name, names: [...names] }];
+    store.set('wheelTemplates', templates);
+    tplInput.value = '';
+    tplInput.blur();
+    saveForm.hidden = true;
+    saveBtn.hidden = false;
+    sfx.win();
+    renderTemplates();
+    note.textContent = i >= 0 ? `Vorlage „${name}“ aktualisiert` : `Vorlage „${name}“ gespeichert`;
+  }
+
+  function clearList() {
+    if (spinning) return;
+    names = [];
+    result.hidden = true;
+    sfx.click();
+    save();
   }
 
   function save() { store.set('wheelNames', names); renderList(); }
